@@ -204,7 +204,7 @@ export function ConversationViewer({
               <p className="text-sm text-gray-500">{conversations.length} total</p>
             </>
           ) : (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-col gap-2">
               <div className="flex-1 relative">
                 <input
                   type="text"
@@ -221,6 +221,11 @@ export function ConversationViewer({
                   <XIcon className="w-4 h-4" />
                 </button>
               </div>
+              {hasActiveSearch && (
+                <p className="text-sm text-gray-500">
+                  {filteredConversations.length} {filteredConversations.length === 1 ? 'result' : 'results'}
+                </p>
+              )}
             </div>
           )}
           {!isSearching && (
