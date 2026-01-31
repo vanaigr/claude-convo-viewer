@@ -1,0 +1,109 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { ConversationWithProject, getConversationContent } from "./actions";
+
+export function ConversationViewer({
+  conversations,
+}: {
+  conversations: ConversationWithProject[];
+}) {
+  const [selectedId, setSelectedId] = useState<string | null>(
+    conversations[0]?.sessionId || null
+  );
+  const [content, setContent] = useState<object[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  const selectedConversation = conversations.find(
+    (c) => c.sessionId === selectedId
+  );
+
+  useEffect(() => {
+    if (!selectedConversation) return;
+
+    setLoading(true);
+    getConversationContent(selectedConversation.fullPath).then((data) => {
+      setContent(data);
+      setLoading(false);
+    });
+  }, [selectedConversation]);
+
+  return (
+    <>
+      {/* Sidebar */}
+      <div className="w-80 border-r border-gray-200 overflow-y-auto bg-gray-50">
+        <div className="p-4 border-b border-gray-200 bg-white">
+          <h1 className="text-xl font-semibold">Conversations</h1>
+          <p className="text-sm text-gray-500">{conversations.length} total</p>
+        </div>
+        <div className="divide-y divide-gray-200">
+          {conversations.map((conv) => (
+            <button
+              key={conv.sessionId}
+              onClick={() => setSelectedId(conv.sessionId)}
+              className={`w-full text-left p-4 hover:bg-gray-100 transition-colors ${
+                selectedId === conv.sessionId ? "bg-blue-50 border-l-4 border-l-blue-500" : ""
+              }`}
+            >
+              <div className="font-medium text-sm mb-1 line-clamp-2">
+                {conv.summary || "No summary"}
+              </div>
+              <div className="text-xs text-gray-500 line-clamp-1 mb-1">
+                {conv.firstPrompt}
+              </div>
+              <div className="flex items-center gap-2 text-xs text-gray-400">
+                <span>{conv.messageCount} messages</span>
+                <span>•</span>
+                <span>{new Date(conv.modified).toLocaleDateString()}</span>
+              </div>
+              <div className="text-xs text-gray-400 mt-1">
+                {conv.projectDir}
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Main Content */}
+      <div className="flex-1 overflow-y-auto bg-white">
+        {selectedConversation ? (
+          <div className="p-6">
+            <div className="mb-6">
+              <h2 className="text-2xl font-bold mb-2">
+                {selectedConversation.summary}
+              </h2>
+              <div className="text-sm text-gray-600 space-y-1">
+                <p>
+                  <strong>First prompt:</strong> {selectedConversation.firstPrompt}
+                </p>
+                <p>
+                  <strong>Project:</strong> {selectedConversation.projectPath}
+                </p>
+                <p>
+                  <strong>Created:</strong>{" "}
+                  {new Date(selectedConversation.created).toLocaleString()}
+                </p>
+                <p>
+                  <strong>Modified:</strong>{" "}
+                  {new Date(selectedConversation.modified).toLocaleString()}
+                </p>
+              </div>
+            </div>
+
+            {loading ? (
+              <div className="text-gray-500">Loading conversation...</div>
+            ) : (
+              <div className="bg-gray-50 p-4 rounded-lg">
+                <pre className="text-xs overflow-x-auto whitespace-pre-wrap break-words font-mono">
+                  {JSON.stringify(content, null, 2)}
+                </pre>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="p-6 text-gray-500">No conversation selected</div>
+        )}
+      </div>
+    </>
+  );
+}
