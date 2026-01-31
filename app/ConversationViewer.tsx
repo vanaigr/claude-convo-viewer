@@ -261,8 +261,8 @@ export function ConversationViewer({
                 )}
                 <span>
                   {conv.modified
-                    ? new Date(conv.modified).toLocaleDateString()
-                    : new Date(conv.fileMtime).toLocaleDateString()}
+                    ? new Date(conv.modified).toLocaleString()
+                    : new Date(conv.fileMtime).toLocaleString()}
                 </span>
               </div>
               <div className="text-xs text-gray-400 mt-1">
