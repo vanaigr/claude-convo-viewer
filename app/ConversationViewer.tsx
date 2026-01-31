@@ -1,7 +1,152 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import R, { useState, useEffect } from "react";
 import { ConversationWithProject, getConversationContent } from "./actions";
+
+interface SubPart {
+  part: any;
+  content: { type: 'normal', data: string | object } | { type: 'unknown' };
+}
+
+function ConversationMessages({ parts }: { parts: any[] }) {
+  const messages: R.ReactNode[] = parts.map((part, i) => {
+    const content = part.message?.content
+    if(content === undefined) {
+      if(part.type === 'progress' || part.type === 'file-history-snapshot') {
+        return undefined
+      }
+      if(part.type === 'system' && part.subtype === 'turn_duration') {
+        return undefined
+      }
+      /*
+      if(typeof msg === 'object') {
+        if('type' in msg) {
+        }
+
+        return <Collapsed key={i} name='tool result'>
+          {JSON.stringify(msg) ?? 'undefined'}
+        </Collapsed>
+      }
+      */
+      return <Collapsed key={i} name='unknown'>{JSON.stringify(part)}</Collapsed>
+    }
+
+    const contents: (string | object)[] = Array.isArray(content) ? content : typeof content === 'string' ? [content] : [JSON.stringify(content) ?? '']
+    const nodes: R.ReactNode[] = contents.map((subPart, j) => {
+      const role = part.message?.role;
+
+      let text: string | undefined
+      let name: string | undefined
+      if (typeof subPart === "string") {
+        text = subPart
+      }
+      else if(typeof subPart === 'object' && subPart !== null) {
+        if('type' in subPart) {
+          if (subPart.type === "text") {
+            text = (subPart as any).text  || ''
+          }
+          else if (subPart.type === "thinking") {
+            return <Message key={j} role={role} name='(thinking)' open={false}>
+              {(subPart as any).thinking  || ''}
+            </Message>
+          }
+          if(subPart.type === 'tool_use') {
+            const it = subPart as any
+            if(it.name === 'Read') {
+              return <Collapsed key={i} name={'Read ' + it.input.file_path}>
+                {JSON.stringify(subPart) ?? 'undefined'}
+              </Collapsed>
+            }
+            else if(it.name === 'Write') {
+              return <Collapsed key={i} name={'Write ' + it.input.file_path}>
+                {JSON.stringify(subPart) ?? 'undefined'}
+              </Collapsed>
+            }
+            else if(it.name === 'Bash') {
+              return <Collapsed key={i} name={'Bash - ' + it.input.description}>
+                {JSON.stringify(subPart) ?? 'undefined'}
+              </Collapsed>
+            }
+            else if(it.name === 'Edit') {
+              return <Collapsed key={i} name={'Edit ' + it.input.file_path}>
+                <div className='flex flex-col'>
+                  <div>Old</div>
+                  <div className='whitespace-pre-line'>
+                    {it.input.old_string}
+                  </div>
+                </div>
+                <div className='flex flex-col mt-4'>
+                  <div>New</div>
+                  <div className='whitespace-pre-line'>
+                    {it.input.new_string}
+                  </div>
+                </div>
+              </Collapsed>
+            }
+
+            return <Collapsed key={i} name='tool use'>
+              {JSON.stringify(subPart) ?? 'undefined'}
+            </Collapsed>
+          }
+          else if(subPart.type === 'tool_result') {
+            return <Collapsed key={i} name='tool result'>
+              {JSON.stringify(subPart) ?? 'undefined'}
+            </Collapsed>
+          }
+        }
+      }
+
+      if(text === undefined) {
+        text = JSON.stringify(subPart as any) ?? 'undefined'
+      }
+
+      return <Message key={j} role={role} name={name} open>
+          {text}
+      </Message>
+    })
+
+    return <R.Fragment key={i}>{nodes}</R.Fragment>
+  })
+
+  return (
+    <div className="space-y-4">
+      {messages}
+    </div>
+  );
+}
+
+function Collapsed({ className, name, children }: R.PropsWithChildren<{ name: string, className?: string }>) {
+  return <details className={className}>
+    <summary>{name}</summary>
+    {children}
+  </details>
+}
+
+function Message({ children, name, role, open }: R.PropsWithChildren<{ name?: string, role: ('user' | 'assistant' | 'system') & {}, open?: boolean }>) {
+  if(role === 'user') {
+    return <div className="flex justify-end">
+      <details className="bg-blue-100 rounded-lg p-4 max-w-3xl" open={open}>
+        <summary className="text-sm font-semibold text-blue-900 mb-1">User {name}</summary>
+        <div className="whitespace-pre-wrap break-words">{children}</div>
+      </details>
+    </div>
+  }
+  else if(role === 'assistant') {
+    return <div className="flex justify-start">
+      <details className="bg-gray-100 rounded-lg p-4 max-w-3xl" open={open}>
+        <summary className="text-sm font-semibold text-gray-900 mb-1">Assistant {name}</summary>
+        <div className="whitespace-pre-wrap break-words">{children}</div>
+      </details>
+    </div>
+  }
+  else {
+    return <div className="flex justify-center">
+      <details className="bg-gray-50 rounded px-4 py-2 text-sm text-gray-600 font-mono" open={open}>
+        {children}
+      </details>
+    </div>
+  }
+}
 
 export function ConversationViewer({
   conversations,
@@ -103,17 +248,24 @@ export function ConversationViewer({
                     ? new Date(selectedConversation.modified).toLocaleString()
                     : new Date(selectedConversation.fileMtime).toLocaleString()}
                 </p>
+                {(() => {
+                  if(!selectedConversation) return
+
+                  const params = new URLSearchParams({ path: selectedConversation.fullPath })
+
+                  return <p>
+                    <strong>File path:</strong>{" "}
+                    <a target='_blank' href={'/file?' + params.toString()}>{selectedConversation.fullPath}</a>
+                  </p>
+
+                })()}
               </div>
             </div>
 
             {loading ? (
               <div className="text-gray-500">Loading conversation...</div>
             ) : (
-              <div className="bg-gray-50 p-4 rounded-lg">
-                <pre className="text-xs overflow-x-auto whitespace-pre-wrap break-words font-mono">
-                  {JSON.stringify(content, null, 2)}
-                </pre>
-              </div>
+              <ConversationMessages parts={content} />
             )}
           </div>
         ) : (
