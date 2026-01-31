@@ -1,12 +1,8 @@
 "use client";
 
 import R, { useState, useEffect } from "react";
-import { ConversationWithProject, getConversationContent } from "./actions";
-
-interface SubPart {
-  part: any;
-  content: { type: 'normal', data: string | object } | { type: 'unknown' };
-}
+import { ConversationWithProject, getConversationContent, searchProjectFiles } from "./actions";
+import { SearchIcon, XIcon } from 'lucide-react'
 
 function ConversationMessages({ parts }: { parts: any[] }) {
   const messages: R.ReactNode[] = parts.map((part, i) => {
@@ -158,10 +154,18 @@ export function ConversationViewer({
   );
   const [content, setContent] = useState<object[]>([]);
   const [loading, setLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<string[]>([]);
+  const [isSearching, setIsSearching] = useState(false);
 
   const selectedConversation = conversations.find(
     (c) => c.sessionId === selectedId
   );
+
+  const hasActiveSearch = isSearching && searchQuery.trim().length > 0;
+  const filteredConversations = hasActiveSearch && searchResults.length > 0
+    ? conversations.filter(c => searchResults.includes(c.fullPath))
+    : conversations;
 
   useEffect(() => {
     if (!selectedConversation) return;
@@ -173,16 +177,63 @@ export function ConversationViewer({
     });
   }, [selectedConversation]);
 
+  useEffect(() => {
+    if (!searchQuery.trim()) {
+      setSearchResults([]);
+      return;
+    }
+
+    searchProjectFiles(searchQuery).then((results) => {
+      setSearchResults(results);
+    });
+  }, [searchQuery]);
+
+  const closeSearch = () => {
+    setSearchQuery("");
+    setIsSearching(false);
+  };
+
   return (
     <>
       {/* Sidebar */}
-      <div className="w-80 border-r border-gray-200 overflow-y-auto bg-gray-50">
-        <div className="p-4 border-b border-gray-200 bg-white">
-          <h1 className="text-xl font-semibold">Conversations</h1>
-          <p className="text-sm text-gray-500">{conversations.length} total</p>
+      <div className="w-80 border-r border-gray-200 bg-gray-50 flex flex-col">
+        <div className="p-4 border-b border-gray-200 bg-white relative">
+          {!isSearching ? (
+            <>
+              <h1 className="text-xl font-semibold">Conversations</h1>
+              <p className="text-sm text-gray-500">{conversations.length} total</p>
+            </>
+          ) : (
+            <div className="flex items-center gap-2">
+              <div className="flex-1 relative">
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search conversations..."
+                  className="w-full pl-3 pr-8 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  autoFocus
+                />
+                <button
+                  onClick={closeSearch}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                >
+                  <XIcon className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          )}
+          {!isSearching && (
+            <button
+              onClick={() => setIsSearching(true)}
+              className="absolute right-4 top-4 p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-md"
+            >
+              <SearchIcon className="w-5 h-5" />
+            </button>
+          )}
         </div>
-        <div className="divide-y divide-gray-200">
-          {conversations.map((conv) => (
+        <div className="divide-y divide-gray-200 overflow-y-auto flex-1">
+          {filteredConversations.map((conv) => (
             <button
               key={conv.sessionId}
               onClick={() => setSelectedId(conv.sessionId)}

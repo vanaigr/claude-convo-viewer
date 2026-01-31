@@ -120,3 +120,26 @@ export async function getConversationContent(
     return [];
   }
 }
+
+export async function searchProjectFiles(query: string): Promise<string[]> {
+  if (!query || query.trim().length === 0) {
+    return [];
+  }
+
+  const projectsDir = join(homedir(), ".claude", "projects");
+
+  try {
+    const { exec } = await import("child_process");
+    const { promisify } = await import("util");
+    const execAsync = promisify(exec);
+
+    const { stdout } = await execAsync(
+      `rg --files-with-matches --glob '*.jsonl' --fixed-strings ${JSON.stringify(query)} ${JSON.stringify(projectsDir)}`
+    );
+
+    return stdout.trim().split("\n").filter(Boolean);
+  } catch (error) {
+    // rg returns exit code 1 when no matches found
+    return [];
+  }
+}
