@@ -6,6 +6,7 @@ Next.js app for viewing your conversations with Claude Code.
 
 - `node -v` - v24.13.0
 - `pnpm -v` - 10.28.1
+- `rg --version` - 14.1.0
 
 `pnpm i`
 
