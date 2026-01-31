@@ -46,15 +46,23 @@ export function ConversationViewer({
               }`}
             >
               <div className="font-medium text-sm mb-1 line-clamp-2">
-                {conv.summary || "No summary"}
+                {conv.summary || conv.sessionId}
               </div>
               <div className="text-xs text-gray-500 line-clamp-1 mb-1">
-                {conv.firstPrompt}
+                {conv.firstPrompt || "No preview available"}
               </div>
               <div className="flex items-center gap-2 text-xs text-gray-400">
-                <span>{conv.messageCount} messages</span>
-                <span>•</span>
-                <span>{new Date(conv.modified).toLocaleDateString()}</span>
+                {conv.messageCount !== undefined && (
+                  <>
+                    <span>{conv.messageCount} messages</span>
+                    <span>•</span>
+                  </>
+                )}
+                <span>
+                  {conv.modified
+                    ? new Date(conv.modified).toLocaleDateString()
+                    : new Date(conv.fileMtime).toLocaleDateString()}
+                </span>
               </div>
               <div className="text-xs text-gray-400 mt-1">
                 {conv.projectDir}
@@ -70,22 +78,30 @@ export function ConversationViewer({
           <div className="p-6">
             <div className="mb-6">
               <h2 className="text-2xl font-bold mb-2">
-                {selectedConversation.summary}
+                {selectedConversation.summary || selectedConversation.sessionId}
               </h2>
               <div className="text-sm text-gray-600 space-y-1">
-                <p>
-                  <strong>First prompt:</strong> {selectedConversation.firstPrompt}
-                </p>
-                <p>
-                  <strong>Project:</strong> {selectedConversation.projectPath}
-                </p>
-                <p>
-                  <strong>Created:</strong>{" "}
-                  {new Date(selectedConversation.created).toLocaleString()}
-                </p>
+                {selectedConversation.firstPrompt && (
+                  <p>
+                    <strong>First prompt:</strong> {selectedConversation.firstPrompt}
+                  </p>
+                )}
+                {selectedConversation.projectPath && (
+                  <p>
+                    <strong>Project:</strong> {selectedConversation.projectPath}
+                  </p>
+                )}
+                {selectedConversation.created && (
+                  <p>
+                    <strong>Created:</strong>{" "}
+                    {new Date(selectedConversation.created).toLocaleString()}
+                  </p>
+                )}
                 <p>
                   <strong>Modified:</strong>{" "}
-                  {new Date(selectedConversation.modified).toLocaleString()}
+                  {selectedConversation.modified
+                    ? new Date(selectedConversation.modified).toLocaleString()
+                    : new Date(selectedConversation.fileMtime).toLocaleString()}
                 </p>
               </div>
             </div>

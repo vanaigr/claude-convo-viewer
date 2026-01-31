@@ -1,6 +1,6 @@
 "use server";
 
-import { readdir, readFile } from "fs/promises";
+import { readdir, readFile, stat } from "fs/promises";
 import { join } from "path";
 import { homedir } from "os";
 
@@ -8,14 +8,14 @@ export interface ConversationEntry {
   sessionId: string;
   fullPath: string;
   fileMtime: number;
-  firstPrompt: string;
-  summary: string;
-  messageCount: number;
-  created: string;
-  modified: string;
-  gitBranch: string;
-  projectPath: string;
-  isSidechain: boolean;
+  firstPrompt?: string;
+  summary?: string;
+  messageCount?: number;
+  created?: string;
+  modified?: string;
+  gitBranch?: string;
+  projectPath?: string;
+  isSidechain?: boolean;
 }
 
 export interface ConversationWithProject extends ConversationEntry {
@@ -24,40 +24,85 @@ export interface ConversationWithProject extends ConversationEntry {
 
 export async function getAllConversations(): Promise<ConversationWithProject[]> {
   const projectsDir = join(homedir(), ".claude", "projects");
+  const sessionMap = new Map<string, Omit<ConversationEntry, "sessionId">>();
   const allConversations: ConversationWithProject[] = [];
-    console.log(projectsDir)
 
   try {
     const dirs = await readdir(projectsDir, { withFileTypes: true });
-        console.log(dirs)
 
+    // First pass: Build map from session-index files
     for (const dir of dirs) {
       if (!dir.isDirectory()) continue;
 
-      const sessionIndexPath = join(projectsDir, dir.name, "sessions-index.json");
+      const sessionIndexPath = join(projectsDir, dir.name, "sessions-index");
       try {
         const content = await readFile(sessionIndexPath, "utf-8");
         const data = JSON.parse(content);
 
         if (data.entries && Array.isArray(data.entries)) {
           for (const entry of data.entries) {
-            allConversations.push({
-              ...entry,
-              projectDir: dir.name,
+            sessionMap.set(entry.sessionId, {
+              fullPath: entry.fullPath,
+              fileMtime: entry.fileMtime,
+              firstPrompt: entry.firstPrompt,
+              summary: entry.summary,
+              messageCount: entry.messageCount,
+              created: entry.created,
+              modified: entry.modified,
+              gitBranch: entry.gitBranch,
+              projectPath: entry.projectPath,
+              isSidechain: entry.isSidechain,
             });
           }
         }
-      } catch(error) {
-        console.error(error)
+      } catch {
+        // No session-index in this directory
       }
     }
-  } catch {
-    // Projects directory doesn't exist
+
+    // Second pass: Read all .jsonl files
+    for (const dir of dirs) {
+      if (!dir.isDirectory()) continue;
+
+      const dirPath = join(projectsDir, dir.name);
+      const files = await readdir(dirPath);
+
+      for (const file of files) {
+        if (!file.endsWith(".jsonl")) continue;
+
+        const sessionId = file.replace(".jsonl", "");
+        const fullPath = join(dirPath, file);
+        const fileStats = await stat(fullPath);
+
+        const indexEntry = sessionMap.get(sessionId);
+
+        allConversations.push({
+          sessionId,
+          fullPath: indexEntry?.fullPath || fullPath,
+          fileMtime: indexEntry?.fileMtime || fileStats.mtimeMs,
+          firstPrompt: indexEntry?.firstPrompt,
+          summary: indexEntry?.summary,
+          messageCount: indexEntry?.messageCount,
+          created: indexEntry?.created,
+          modified: indexEntry?.modified || fileStats.mtime.toISOString(),
+          gitBranch: indexEntry?.gitBranch,
+          projectPath: indexEntry?.projectPath,
+          isSidechain: indexEntry?.isSidechain,
+          projectDir: dir.name,
+        });
+      }
+    }
+  } catch (error) {
+    console.error("Error reading projects:", error);
   }
 
   // Sort by modified time descending
   allConversations.sort(
-    (a, b) => new Date(b.modified).getTime() - new Date(a.modified).getTime()
+    (a, b) => {
+      const aTime = a.modified ? new Date(a.modified).getTime() : a.fileMtime;
+      const bTime = b.modified ? new Date(b.modified).getTime() : b.fileMtime;
+      return bTime - aTime;
+    }
   );
 
   return allConversations;
