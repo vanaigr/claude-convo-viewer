@@ -34,7 +34,7 @@ export async function getAllConversations(): Promise<ConversationWithProject[]> 
     for (const dir of dirs) {
       if (!dir.isDirectory()) continue;
 
-      const sessionIndexPath = join(projectsDir, dir.name, "sessions-index");
+      const sessionIndexPath = join(projectsDir, dir.name, "sessions-index.json");
       try {
         const content = await readFile(sessionIndexPath, "utf-8");
         const data = JSON.parse(content);
@@ -75,6 +75,7 @@ export async function getAllConversations(): Promise<ConversationWithProject[]> 
         const fileStats = await stat(fullPath);
 
         const indexEntry = sessionMap.get(sessionId);
+        console.log(sessionId)
 
         allConversations.push({
           sessionId,
