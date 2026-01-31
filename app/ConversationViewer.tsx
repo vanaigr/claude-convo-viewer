@@ -85,8 +85,15 @@ function ConversationMessages({ parts }: { parts: any[] }) {
             </Collapsed>
           }
           else if(subPart.type === 'tool_result') {
+            const it = (subPart as any)
+
             return <Collapsed key={i} name='tool result'>
-              {JSON.stringify(subPart) ?? 'undefined'}
+              <div className='flex flex-col'>
+                <div>{it.tool_use_id}</div>
+                <div className="whitespace-pre-wrap break-words">
+                  {it.content}
+                </div>
+              </div>
             </Collapsed>
           }
         }
@@ -123,7 +130,9 @@ function Message({ children, name, role, open }: R.PropsWithChildren<{ name?: st
     return <div className="flex justify-end">
       <details className="bg-blue-100 rounded-lg p-4 max-w-3xl" open={open}>
         <summary className="text-sm font-semibold text-blue-900 mb-1">User {name}</summary>
-        <div className="whitespace-pre-wrap break-words">{children}</div>
+        <div className="whitespace-pre-wrap break-words">
+          {children}
+        </div>
       </details>
     </div>
   }
